@@ -1,4 +1,4 @@
-_Created: 14-07-2026 · Last updated: 30-11-2026_
+_Created: 14-07-2026 · Last updated: 01-12-2026_
 
 # Changelog
 
@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 <!-- entries land in changelog_queue/ -- appended via tools/changelog_queue_consume.py, consumed by cut_release.py at release-cut (H3355); direct bullets here are hook-blocked -->
+
+### Added
+
+- **`decided_at: new Date().toISOString()` in every `decisions.json` export payload** (Gemini 4 Hydrogen, 01-12-2026; queued 04-09-2026 from voter-fatigue remedies card 3). Every `extras=True` export path (`downloadBtn`, autosave `exportPayload()`, strict `strictPayload()`, and V12 `handinBtn`) now records the ISO-8601 vote timestamp so vote latency is measurable while keeping `extras=False` byte-identical to the donor fixture (`tests/test_decided_at.py`).
 
 ## [0.25.2] - 2026-11-30
 ### Added

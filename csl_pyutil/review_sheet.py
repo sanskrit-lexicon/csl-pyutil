@@ -1986,6 +1986,22 @@ def _add_export_context(doc, context):
     return doc
 
 
+def _add_decided_at(doc):
+    """Record export timestamp (`decided_at`) in every decisions.json payload.
+
+    Applied after `_add_export_context` (and after all payload-producing
+    layers) so `extras=False` stays byte-identical to the donor fixture and
+    `sheet_id: SHEET_ID, context: CONTEXT,` remains intact.
+    """
+    ctx_anchor = "sheet_id: SHEET_ID, context: CONTEXT,"
+    if ctx_anchor in doc:
+        return doc.replace(ctx_anchor, ctx_anchor + " decided_at: new Date().toISOString(),")
+    payload_anchor = "sheet_id: SHEET_ID,"
+    if payload_anchor not in doc:
+        raise ValueError("review-sheet export payload anchor is missing")
+    return doc.replace(payload_anchor, "sheet_id: SHEET_ID, decided_at: new Date().toISOString(),")
+
+
 # ----------------------------------------------------------------------------- V13 identity gate (H2854 step 2)
 # MG, gating the BookIndex crosswalk sheets (H2841/H2842): a card that names an
 # internal id (acc001, ch04, …) without also naming the human identity behind
@@ -3534,6 +3550,7 @@ def render_review_sheet(items, config, *, extras=True, screening=None, manifest=
         # After every payload-producing layer (V8 autosave, strict, V12 hand-in):
         # one replace_all then covers all export sites.
         doc = _add_export_context(doc, context)
+    doc = _add_decided_at(doc)
     if inbox is not None:
         # V16 last among the payload layers: it projects exportPayload()'s finished
         # output down to ids+verdicts, so every field the earlier layers fold in is
