@@ -1,4 +1,4 @@
-_Created: 14-07-2026 · Last updated: 01-12-2026_
+_Created: 14-07-2026 · Last updated: 07-12-2026_
 
 # Changelog
 
@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **`decided_at: new Date().toISOString()` in every `decisions.json` export payload** (Gemini 4 Hydrogen, 01-12-2026; queued 04-09-2026 from voter-fatigue remedies card 3). Every `extras=True` export path (`downloadBtn`, autosave `exportPayload()`, strict `strictPayload()`, and V12 `handinBtn`) now records the ISO-8601 vote timestamp so vote latency is measurable while keeping `extras=False` byte-identical to the donor fixture (`tests/test_decided_at.py`).
+
+### Fixed
+
+- **A damaged NKRYa disk-cache entry no longer crashes the batch, and the cache is written atomically** (DeepSeek V4.1 Flash `deepseek/deepseek-flash`, 07-12-2026; nightly bug hunt, [`BUGHUNT-FINDINGS-csl-pyutil-07.12.2026.md`](https://github.com/sanskrit-lexicon/csl-pyutil/blob/main/BUGHUNT-FINDINGS-csl-pyutil-07.12.2026.md) finding 1). A run killed inside `json.dump`, or two runs sharing one cache dir, left a truncated `.json` that every later call on that key re-read with a bare `json.load(f)["response"]` — raising `JSONDecodeError`/`KeyError`, which `main()` does not catch, so the documented CLI printed a raw traceback and exited 1 until a human deleted the file. The read is now validated: offline it raises `NkryaError` naming the entry and the repair, online it falls through to a refetch; the write goes through a same-directory temp file plus `os.replace()`, so no reader can observe a half-written entry. Reproduced before the fix and pinned after it in `tests/test_nkrya.py` (3 new tests; suite 359 → 362 passed).
 
 ## [0.25.2] - 2026-11-30
 ### Added
