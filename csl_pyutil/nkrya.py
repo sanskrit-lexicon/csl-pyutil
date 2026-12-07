@@ -50,6 +50,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -239,9 +240,26 @@ class NkryaClient:
         key = request_key(endpoint, payload)
         path = self._cache_path(key)
         if os.path.exists(path):
-            with open(path, encoding="utf-8") as f:
+            # A cache entry is written by a batch run that may be killed mid-write
+            # or interleaved with a second run on the same cache dir. An entry that
+            # does not parse, or parses but carries no `response`, is therefore a
+            # normal failure mode — NOT a programming error. Before H8534 this read
+            # was bare, so one damaged file turned every later call into an
+            # unhandled JSONDecodeError/KeyError and `main()` (which catches only
+            # NkryaError) printed a raw traceback and exited 1.
+            try:
+                with open(path, encoding="utf-8") as f:
+                    response = json.load(f)["response"]
+            except (ValueError, KeyError, OSError) as exc:
+                if self.offline:
+                    raise NkryaError(
+                        "cache entry %s is unreadable (%s: %s) — delete it, or rerun "
+                        "without --offline to refetch" % (path, type(exc).__name__, exc))
+                # Online: treat the damaged entry as a miss and refetch below; the
+                # atomic write replaces it, so the damage never outlives this call.
+            else:
                 self.used_keys.append(key)
-                return json.load(f)["response"]
+                return response
         if self.offline:
             raise NkryaOffline("not cached (offline): %s %s" % (endpoint, key))
         if self._token is None:
@@ -253,9 +271,14 @@ class NkryaClient:
         rec = {"request": {"endpoint": endpoint, "method": method, "payload": payload},
                "fetched_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                "response": resp}
-        with open(path, "w", encoding="utf-8") as f:
+        # Write through a same-directory temp file and rename, so a reader never
+        # observes a half-written entry and a killed run leaves no half-written
+        # `.json` behind (only a stray `.tmp`, which nothing reads).
+        tmp = "%s.tmp.%d.%d" % (path, os.getpid(), threading.get_ident())
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(rec, f, ensure_ascii=False, indent=1, sort_keys=True)
             f.write("\n")
+        os.replace(tmp, path)
         self.used_keys.append(key)
         return resp
 

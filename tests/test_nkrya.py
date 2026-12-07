@@ -185,3 +185,53 @@ def test_urlerror_is_wrapped(tmp_path, monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", down)
     with pytest.raises(nkrya.NkryaError):
         cli.freq("туча", "S")
+
+
+def _cache_path_for(tmp_path, lemma="туча", pos="S"):
+    payload = {"lemma": nkrya.yo_fold(lemma), "corpus": {"type": "MAIN"},
+               "resultType": ["PORTRAIT_FREQUENCY"], "seed": nkrya.SEED, "pos": pos}
+    return os.path.join(str(tmp_path), nkrya.request_key("/word-portrait/", payload) + ".json")
+
+
+def test_damaged_cache_entry_is_not_a_crash(tmp_path):
+    """H8534 — a killed/interleaved write leaves a half-written or response-less
+    entry; the read must not raise JSONDecodeError/KeyError through the client."""
+    path = _cache_path_for(tmp_path)
+    for content in ('{"request": {"endpoint"/', '{"request": {}}', ''):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(content)
+        cli = nkrya.NkryaClient(cache_dir=str(tmp_path), offline=True)
+        with pytest.raises(nkrya.NkryaError) as e:
+            cli.freq("туча", "S")
+        assert "cache entry" in str(e.value)
+        # still a client error, never a raw JSON/KeyError traceback
+        assert isinstance(e.value, nkrya.NkryaError)
+
+
+def test_damaged_cache_entry_is_refetched_online(tmp_path, monkeypatch):
+    path = _cache_path_for(tmp_path)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write('{"request": {"endpoint"/')
+    cli = nkrya.NkryaClient(cache_dir=str(tmp_path), token="dummy", rate_per_min=600.0)
+    calls = []
+
+    def fake(req, timeout=None):
+        calls.append(req.full_url)
+        return nkrya._FakeResponse({"frequencyData": {"ipm": 7.5, "category": 2}})
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake)
+    assert cli.freq("туча", "S") == {"ipm": 7.5, "category": 2}
+    assert len(calls) == 1
+    # the damaged entry was replaced, not appended to
+    with open(path, encoding="utf-8") as f:
+        assert json.load(f)["response"]["frequencyData"]["ipm"] == 7.5
+
+
+def test_cache_write_is_atomic_and_leaves_no_temp_file(tmp_path, monkeypatch):
+    cli = nkrya.NkryaClient(cache_dir=str(tmp_path), token="dummy", rate_per_min=600.0)
+    monkeypatch.setattr(urllib.request, "urlopen",
+                        lambda req, timeout=None: nkrya._FakeResponse(
+                            {"frequencyData": {"ipm": 1.0, "category": 1}}))
+    cli.freq("туча", "S")
+    names = os.listdir(str(tmp_path))
+    assert len(names) == 1 and names[0].endswith(".json"), names
