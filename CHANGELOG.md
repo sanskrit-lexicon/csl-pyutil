@@ -1,4 +1,4 @@
-_Created: 14-07-2026 · Last updated: 01-12-2026_
+_Created: 14-07-2026 · Last updated: 14-12-2026_
 
 # Changelog
 
@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 <!-- entries land in changelog_queue/ -- appended via tools/changelog_queue_consume.py, consumed by cut_release.py at release-cut (H3355); direct bullets here are hook-blocked -->
+
+## [0.25.3] - 2026-12-14
 
 ### Added
 
