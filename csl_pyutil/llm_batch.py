@@ -417,6 +417,7 @@ def selftest() -> Tuple[bool, List[str]]:
             log.append("SELFTEST RED")
 
     fake_key = "sk-test-000"
+    calls: List[Tuple[str, str]] = []
 
     def transport(method: str, url: str, headers: Dict[str, str], body: bytes, timeout: float):
         calls.append((method, url))
@@ -447,18 +448,18 @@ def selftest() -> Tuple[bool, List[str]]:
     # 1. secret-env parsing
     import tempfile
 
-    handle = tempfile.NamedTemporaryFile("w", suffix=".env", delete=False)
-    handle.write("# comment\n\nLLM_BATCH_API_KEY=abc\nQUOTED='x=y'\nBADLINE\n")
-    handle.close()
-    try:
-        load_secret_env(handle.name)
-        check("malformed line raises SecretsError", False)
-    except SecretsError:
-        check("malformed line raises SecretsError", True)
-    handle2 = tempfile.NamedTemporaryFile("w", suffix=".env", delete=False)
-    handle2.write("# c\nK1=v1\nK2='q'\nK3=\"d\"\n")
-    handle2.close()
-    env = load_secret_env(handle2.name)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "test.env")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("# comment\n\nLLM_BATCH_API_KEY=abc\nQUOTED='x=y'\nBADLINE\n")
+        try:
+            load_secret_env(path)
+            check("malformed line raises SecretsError", False)
+        except SecretsError:
+            check("malformed line raises SecretsError", True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("# c\nK1=v1\nK2='q'\nK3=\"d\"\n")
+        env = load_secret_env(path)
     check("env values parsed + quotes stripped", env == {"K1": "v1", "K2": "q", "K3": "d"})
 
     # 2. request payload shape
@@ -497,7 +498,7 @@ def selftest() -> Tuple[bool, List[str]]:
 
     # 5. exhausted retries -> ok=False envelope, never raises
     def transport_exhausted(method, url, headers, body, timeout):
-        return 503, None, json.dumps({'error': 'down'}).encode('utf-8')
+        return 503, {}, json.dumps({'error': 'down'}).encode('utf-8')
 
     result = call_one(
         LLMRequest([{'role': 'user', 'content': 'down'}]),
@@ -523,7 +524,7 @@ def selftest() -> Tuple[bool, List[str]]:
 
     # 7. malformed body
     def transport_nonjson(method, url, headers, body, timeout):
-        return 200, None, b'<html>'
+        return 200, {}, b'<html>'
 
     try:
         call_one(
@@ -556,9 +557,12 @@ def selftest() -> Tuple[bool, List[str]]:
         check("fail_fast raises", True)
 
     # 10. usage tally + dry-run payloads
-    # Need results from earlier steps - skip for now, rely on pytest suite
+    check("batch usage tally", sum_usage(results) == {
+        "prompt_tokens": 18, "completion_tokens": 12, "total_tokens": 30,
+    })
+    before = len(calls)
     payloads = dry_run_payloads(asks, 'm-default')
-    check("dry-run builds payloads offline", len(payloads) == 6 and len(calls) == 0)
+    check("dry-run builds payloads offline", len(payloads) == 6 and len(calls) == before)
 
     ok = not any(entry == "SELFTEST RED" for entry in log)
     return ok, log
