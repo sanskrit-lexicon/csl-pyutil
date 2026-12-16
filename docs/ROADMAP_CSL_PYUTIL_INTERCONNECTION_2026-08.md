@@ -1,15 +1,15 @@
 # Roadmap — csl-pyutil interconnection, 2026-08
 
-_Created: 26-08-2026 · Last updated: 26-08-2026_
+_Created: 26-08-2026 · Last updated: 16-12-2026_
 
 Index: [PLAN_CSL_PYUTIL_INTERCONNECTION_2026-08.md](https://github.com/sanskrit-lexicon/csl-pyutil/blob/main/docs/PLAN_CSL_PYUTIL_INTERCONNECTION_2026-08.md).
 Programme roadmap: [ROADMAP_SPINE_INTERCONNECTION_2026H2.md](https://github.com/gasyoun/Uprava/blob/main/docs/ROADMAP_SPINE_INTERCONNECTION_2026H2.md).
 
-**Every box is unstarted.** A ticked box before a human launches the handoff is a defect.
+> **Truth-pass 16-12-2026.** The findings pointer and the sanskrit-util boundary landed. Evidence: [#39](https://github.com/sanskrit-lexicon/csl-pyutil/pull/39).
 
 ## Wave 1 — csl-pyutil's wiring change
 
-- [ ] [H3573 (Sonnet 5)](https://github.com/gasyoun/Uprava/blob/main/handoffs/archive/H3573-Sonnet_csl-pyutil_interconnect-cslpyutil-claudemd-findings-pointer_26.08.26.md) · trivial
+- [x] H3573 · trivial · [delivery #39](https://github.com/sanskrit-lexicon/csl-pyutil/pull/39)
 
 ## Order and prerequisites
 
